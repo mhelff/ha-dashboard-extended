@@ -1,0 +1,60 @@
+name: Beta
+
+# Every push to main that passes the tests becomes a pre-release (vX.Y.ZbN). The Marketplace
+# only offers it to users who turn on the Pre-release switch of this repository.
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  beta:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: "ubuntu-latest"
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # The repository uses SHA-256 object IDs, which actions/checkout cannot fetch.
+      # Full clone: the beta number counts the commits since the last release.
+      - name: Checkout
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$SHA"
+
+      - name: Compute version
+        id: v
+        run: python3 .github/scripts/version.py beta "$SHA" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Skip if this commit already has a beta
+        id: exists
+        run: |
+          if git tag --points-at "$SHA" | grep -q .; then
+            echo "Commit $SHA is already tagged: $(git tag --points-at "$SHA" | tr '\n' ' ')"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build assets
+        if: steps.exists.outputs.skip != 'true'
+        run: sh .github/scripts/build-assets.sh
+
+      - name: Create pre-release
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          PREVIOUS: ${{ steps.v.outputs.previous }}
+        run: |
+          git tag "v$VERSION" "$SHA"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" dashboard-extended-strategy.zip dist/*.js \
+            --verify-tag --prerelease --latest=false \
+            --title "v$VERSION (beta)" \
+            --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}

@@ -84,10 +84,20 @@ Languages: DE, EN, FR, ES, IT. The language is taken from the HA user profile, f
 
 ## Development workflow
 
-1. Edit the files under `dist/`.
-2. Copy them to `/config/www/` (or `/config/www/community/ha-dashboard-extended/` for a Marketplace install).
-3. Bump the version of the dashboard resource (`?v=<n+1>`), so the browser loads all modules again.
-4. Run the tests (see below).
+1. Edit the files under `dist/` and push to `main` (directly or through a pull request).
+2. GitHub Actions run the tests (`Tests`) and the Marketplace validation (`Validate`).
+3. **Beta:** when `Tests` is green for a push to `main`, the `Beta` workflow publishes a pre-release
+   `vX.Y.ZbN` (next patch version, `N` = commits since the last release) with
+   `dashboard-extended-strategy.zip` and every `dist/*.js` attached. The Marketplace offers it only
+   when the *Pre-release* switch of the repository is on.
+4. **Release:** *Actions → Release → Run workflow* (bump `patch`/`minor`/`major` or an explicit
+   version; `dry_run` only builds). It requires green `Tests` and `Validate` runs for the head of
+   `main`, publishes `vX.Y.Z` as the latest release with the same assets, and deletes the betas it
+   replaces. Release notes list the changes since the previous regular release.
+5. The Marketplace resource URL carries the version (`?v=<id>-<version>`), so the browser loads all
+   modules again after an update.
+
+Versions are PEP 440 (`1.0.1b3 < 1.0.1 < 1.1.0`); the scripts live in `.github/scripts/`.
 
 ---
 
