@@ -16,9 +16,11 @@ jobs:
   assets:
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-        with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      # The repository uses SHA-256 object IDs, which actions/checkout cannot fetch.
+      - name: Checkout
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: git clone --depth 1 --branch "$TAG" "https://github.com/$GITHUB_REPOSITORY.git" .
       - name: Build ZIP
         run: cd dist && zip -X ../dashboard-extended-strategy.zip *.js
       - name: Attach to release
