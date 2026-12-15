@@ -2,9 +2,9 @@
 
 Dashboard strategy `custom:dashboard-extended` for Home Assistant. It generates the same dashboard as the built-in **Overview** (home strategy) and adds the extensions described below. Without configuration it looks like the original; all options of the original (favorites, welcome message, summaries, custom shortcuts, security alerts) work unchanged.
 
-Technical details: [IMPLEMENTATION.md](IMPLEMENTATION.md)
+Technical details: [IMPLEMENTATION.md](https://github.com/mhelff/ha-dashboard-extended/blob/main/IMPLEMENTATION.md)
 
-![Overview](docs/screenshots/overview.png)
+![Overview](https://raw.githubusercontent.com/mhelff/ha-dashboard-extended/main/docs/screenshots/overview.png)
 
 ---
 
@@ -14,7 +14,7 @@ Technical details: [IMPLEMENTATION.md](IMPLEMENTATION.md)
 
 The original always uses tile cards. Here you can choose a different card per domain – built-in or installed (e.g. Mushroom, Bubble Card, Better Thermostat). The choice applies to all pages (area, light, climate, security, media).
 
-![Climate page with custom card types](docs/screenshots/card-types.png)
+![Climate page with custom card types](https://raw.githubusercontent.com/mhelff/ha-dashboard-extended/main/docs/screenshots/card-types.png)
 
 *Climate page: heaters as Better Thermostat Mini Card, cooker hood as Mushroom Fan Card – everything else as in the original.*
 
@@ -46,7 +46,7 @@ card_options:
 
 In the original, the area tiles are fixed area cards.
 
-![Area tiles with light status](docs/screenshots/area-tiles.png)
+![Area tiles with light status](https://raw.githubusercontent.com/mhelff/ha-dashboard-extended/main/docs/screenshots/area-tiles.png)
 
 *Yellow icon: a light is on in the living room, kitchen, garage and bathroom.*
 
@@ -84,7 +84,7 @@ custom_sections:
 
 ### 4. Extended window status
 
-![Area page](docs/screenshots/area-view.png)
+![Area page](https://raw.githubusercontent.com/mhelff/ha-dashboard-extended/main/docs/screenshots/area-view.png)
 
 For window and door sensors of the [extended_window_status](https://github.com/mhelff/extended_window_status) integration, the tile shows the extended status (e.g. *Tilted*) in the second line instead of just *Open/Closed* – the same for single- and multi-sash windows. The individual sash sensors are not shown as separate tiles. No configuration needed.
 
@@ -100,7 +100,7 @@ window_sensors: climate   # or: security
 
 ### 6. Battery Notes on the maintenance page
 
-![Maintenance](docs/screenshots/maintenance.png)
+![Maintenance](https://raw.githubusercontent.com/mhelff/ha-dashboard-extended/main/docs/screenshots/maintenance.png)
 
 For battery sensors of [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes), the time since the last battery replacement is shown after the charge level, e.g. "87 % (129 days)". Requires [Mushroom](https://github.com/piitaya/lovelace-mushroom), otherwise regular tiles are used.
 
@@ -138,7 +138,22 @@ hide_other_devices: true
 
 ## Installation
 
-1. Copy the files from `www/` to `/config/www/`.
-2. Add a resource (Settings → Dashboards → Resources): `/local/dashboard-extended-strategy.js?v=1`, type **JavaScript module**. Increase `v` after every update.
-3. Add a dashboard → choose **Overview (extended)** under community dashboards.
-4. Change the settings via **Edit** in the dashboard.
+<!-- ha-marketplace:exclude-start -->
+### Marketplace
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mhelff&repository=ha-dashboard-extended&category=plugin)
+
+Or add `https://github.com/mhelff/ha-dashboard-extended` as a custom repository of type **Dashboard** in **Settings → Marketplace**, then install **Dashboard Extended**. The Marketplace adds the dashboard resource itself; reload the browser afterwards.
+
+### Manual
+
+1. Download `dashboard-extended-strategy.zip` from the [latest release](https://github.com/mhelff/ha-dashboard-extended/releases/latest) and extract it to `/config/www/community/ha-dashboard-extended/`.
+2. Add a resource (Settings → Dashboards → Resources): `/local/community/ha-dashboard-extended/dashboard-extended-strategy.js?v=1`, type **JavaScript module**. Increase `v` after every update.
+<!-- ha-marketplace:exclude-end -->
+
+### Set up the dashboard
+
+1. Add a dashboard (Settings → Dashboards → Add dashboard) and choose **Overview (extended)** under community dashboards.
+2. Change the settings via **Edit** in the dashboard.
+
+Requires Home Assistant 2026.12 or later.

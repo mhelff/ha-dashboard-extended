@@ -2,22 +2,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { DashboardExtendedStrategy, VIEW_TYPES } = await import("../www/dashboard-extended-strategy.js");
-const { HomeOverviewViewStrategy, resolveWeatherEntity } = await import("../www/home-overview-view.js");
-const { HomeAreaViewStrategy } = await import("../www/home-area-view.js");
-const { LightViewStrategy, visibleLights } = await import("../www/light-view.js");
+const { DashboardExtendedStrategy, VIEW_TYPES } = await import("../dist/dashboard-extended-strategy.js");
+const { HomeOverviewViewStrategy, resolveWeatherEntity } = await import("../dist/home-overview-view.js");
+const { HomeAreaViewStrategy } = await import("../dist/home-area-view.js");
+const { LightViewStrategy, visibleLights } = await import("../dist/light-view.js");
 const { SecurityViewStrategy, findSecurityEntities, alertSeverity } =
-  await import("../www/security-view.js");
-const { ClimateViewStrategy, hasClimateEntities } = await import("../www/climate-view.js");
-const { MediaPlayersViewStrategy } = await import("../www/media-players-view.js");
-const { resolveShortcutItems, SUMMARY_META } = await import("../www/home-shortcuts.js");
+  await import("../dist/security-view.js");
+const { ClimateViewStrategy, hasClimateEntities } = await import("../dist/climate-view.js");
+const { MediaPlayersViewStrategy } = await import("../dist/media-players-view.js");
+const { resolveShortcutItems, SUMMARY_META } = await import("../dist/home-shortcuts.js");
 const { formattedStateTemplate, decimalSeparator, withCardType, applyCardTypes, areaTileCards } =
-  await import("../www/strategy-helpers.js");
-const { BUILTIN_CARDS, BUBBLE_PRESETS } = await import("../www/card-types.js");
-const { batteryNotesCard, isBatteryNotesSensor } = await import("../www/maintenance-view.js");
+  await import("../dist/strategy-helpers.js");
+const { BUILTIN_CARDS, BUBBLE_PRESETS } = await import("../dist/card-types.js");
+const { batteryNotesCard, isBatteryNotesSensor } = await import("../dist/maintenance-view.js");
 const { MaintenanceViewStrategy, findMaintenanceEntities, filterLowBatteryEntities,
         filterProblemEntities, filterUnavailableBatteryEntities } =
-  await import("../www/maintenance-view.js");
+  await import("../dist/maintenance-view.js");
 
 /** Kleines Test-Haus: OG/EG, Bereich ohne Etage, Licht ohne Bereich, verstecktes Licht. */
 function mockHass() {
@@ -238,7 +238,7 @@ test("Übersicht: eigene Sektion einklappbar über Klapp-Karte, Standard zugekla
 });
 
 test("Klapp-Karte: Spalten je Breite, Kartenbreite, gemerkter Zustand", async () => {
-  const { gridColumns, cardSpan, readCollapsed, writeCollapsed } = await import("../www/collapsible-card.js");
+  const { gridColumns, cardSpan, readCollapsed, writeCollapsed } = await import("../dist/collapsible-card.js");
   assert.deepEqual([gridColumns(400), gridColumns(700), gridColumns(1200)], [12, 24, 36]);
   assert.equal(cardSpan({ grid_options: { columns: 12 } }, 36), 12);
   assert.equal(cardSpan({ grid_options: { columns: 36 } }, 12), 12);
@@ -276,7 +276,7 @@ test("Übersicht: Raumkachel = eingebaute Bereichskarte wie computeAreaCard, amb
   assert.deepEqual(gOn.visibility, [{ condition: "state", entity: "light.bad", state: "on" }]);
   assert.equal(gOn.color, "amber");
   // mehrere Raumlichter ohne Gruppe → or-Bedingung bzw. alle aus
-  const { areaCards } = await import("../www/home-overview-view.js");
+  const { areaCards } = await import("../dist/home-overview-view.js");
   const [mOn, mOff] = areaCards(mockHass(), { area_id: "flur" }, ["light.a", "light.b"]);
   assert.deepEqual(mOn.visibility, [{ condition: "or", conditions: [
     { condition: "state", entity: "light.a", state: "on" }, { condition: "state", entity: "light.b", state: "on" }] }]);
@@ -547,7 +547,7 @@ test("Wetter-Entität: Auswahl aus der Konfiguration, sonst automatisch wie im O
 });
 
 test("Wetterkarte: Kachel wie im Original, sonst gewählte Karte mit Grundeinstellungen", async () => {
-  const { weatherCard } = await import("../www/home-overview-view.js");
+  const { weatherCard } = await import("../dist/home-overview-view.js");
   const hass = mockHass();
   const tile = weatherCard(hass, "weather.home");
   assert.equal(tile.type, "tile");
@@ -644,7 +644,7 @@ test("Wartung: Battery-Notes-Sensor zeigt Tage seit Batteriewechsel", async () =
 });
 
 test("Mehrfach-Player-Karten: eine Karte pro Raum, Sonos nur für Sonos-Player", async () => {
-  const { applyCardTypes } = await import("../www/strategy-helpers.js");
+  const { applyCardTypes } = await import("../dist/strategy-helpers.js");
   const hass = { entities: { "media_player.a": { platform: "sonos" }, "media_player.b": { platform: "sonos" },
     "media_player.tv": { platform: "webostv" } } };
   const view = { sections: [{ cards: [
@@ -667,7 +667,7 @@ test("Mehrfach-Player-Karten: eine Karte pro Raum, Sonos nur für Sonos-Player",
 });
 
 test("Karte mit getEntitySuggestion: Vorschlag der Karte je Entität", async () => {
-  const { withCardType } = await import("../www/strategy-helpers.js");
+  const { withCardType } = await import("../dist/strategy-helpers.js");
   const hadWindow = "window" in globalThis;
   globalThis.window = { customCards: [{ type: "demo-card",
     getEntitySuggestion: (_h, id) => id.startsWith("light.")
@@ -682,7 +682,7 @@ test("Karte mit getEntitySuggestion: Vorschlag der Karte je Entität", async () 
 });
 
 test("Medien: Maxi/Sonos fasst alle passenden Player in einer Karte zusammen", async () => {
-  const { MediaPlayersViewStrategy } = await import("../www/media-players-view.js");
+  const { MediaPlayersViewStrategy } = await import("../dist/media-players-view.js");
   const hass = mockHass();
   const add = (id, area, platform) => {
     hass.entities[id] = { entity_id: id, area_id: area, platform };
@@ -695,7 +695,7 @@ test("Medien: Maxi/Sonos fasst alle passenden Player in einer Karte zusammen", a
   const maxi = await MediaPlayersViewStrategy.generate({ card_types: { media_player: "custom:maxi-media-player" } }, hass);
   const maxiCards = all(maxi).filter((c) => c.type === "custom:maxi-media-player");
   assert.equal(maxiCards.length, 1);
-  const { findMediaPlayers } = await import("../www/media-players-view.js");
+  const { findMediaPlayers } = await import("../dist/media-players-view.js");
   assert.deepEqual([...maxiCards[0].entities].sort(), [...findMediaPlayers(hass)].sort());
   assert.ok(!all(maxi).some((c) => c.type === "media-control"));
   const sonos = await MediaPlayersViewStrategy.generate({ card_types: { media_player: "custom:sonos-card" } }, hass);
@@ -706,13 +706,13 @@ test("Medien: Maxi/Sonos fasst alle passenden Player in einer Karte zusammen", a
 });
 
 test("i18n: alle Sprachen vollständig, Begrüßung in der Sprache des Benutzers", async () => {
-  const { STRING_KEYS, t, language } = await import("../www/i18n.js");
+  const { STRING_KEYS, t, language } = await import("../dist/i18n.js");
   for (const lang of Object.keys(STRING_KEYS)) assert.deepEqual(STRING_KEYS[lang], STRING_KEYS.de, lang);
   assert.equal(language({ locale: { language: "fr" } }), "fr");
   assert.equal(language({ locale: { language: "es-419" } }), "es");
   assert.equal(language({ locale: { language: "nl" } }), "en");
   assert.equal(t({ locale: { language: "it" } }, "greeting_evening", { user: "Martin" }), "Buonasera Martin");
-  const { HomeOverviewViewStrategy } = await import("../www/home-overview-view.js");
+  const { HomeOverviewViewStrategy } = await import("../dist/home-overview-view.js");
   const hass = mockHass();
   hass.locale = { language: "fr", number_format: "language" };
   const v = await HomeOverviewViewStrategy.generate({}, hass);
@@ -720,8 +720,8 @@ test("i18n: alle Sprachen vollständig, Begrüßung in der Sprache des Benutzers
 });
 
 test("Strategien werden neu erzeugt, sobald Übersetzungen geladen sind", async () => {
-  const { StrategyBase } = await import("../www/strategy-helpers.js");
-  const { HomeOverviewViewStrategy } = await import("../www/home-overview-view.js");
+  const { StrategyBase } = await import("../dist/strategy-helpers.js");
+  const { HomeOverviewViewStrategy } = await import("../dist/home-overview-view.js");
   const h = mockHass();
   for (const S of [DashboardExtendedStrategy, HomeOverviewViewStrategy]) {
     assert.equal(S.shouldRegenerate({}, h, { ...h }), false, S.name);
@@ -735,7 +735,7 @@ test("Strategien werden neu erzeugt, sobald Übersetzungen geladen sind", async 
 });
 
 test("Eigene Sektionen: enabled: false blendet aus, Schlüssel der übrigen bleiben stabil", async () => {
-  const { customSections } = await import("../www/home-overview-view.js");
+  const { customSections } = await import("../dist/home-overview-view.js");
   const card = { type: "tile", entity: "sun.sun" };
   const all = [
     { title: "Müll", collapsible: true, cards: [card] },
@@ -763,8 +763,8 @@ test("Raumseite: Fehlermeldungen in der Sprache des Benutzers", async () => {
 
 test("i18n: jeder verwendete HA-Schlüssel hat einen englischen Ersatztext, keine Anzeigetexte im Quelltext", async () => {
   const { readFileSync, readdirSync } = await import("node:fs");
-  const { HA_FALLBACKS, localize } = await import("../www/i18n.js");
-  const dir = new URL("../www/", import.meta.url);
+  const { HA_FALLBACKS, localize } = await import("../dist/i18n.js");
+  const dir = new URL("../dist/", import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith(".js") && f !== "i18n.js");
   const used = new Set();
   for (const f of files) {
