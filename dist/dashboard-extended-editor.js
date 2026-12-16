@@ -14,7 +14,7 @@ const { resolveShortcutItems, SUMMARY_META, CALENDAR_META, summaryLabel, navigat
 
 const { detectCardsByDomain, detectAreaCards, builtinName, BUILTIN_CARDS } = await import(new URL(`./card-types.js${V}`, import.meta.url));
 const { t, localize } = await import(new URL(`./i18n.js${V}`, import.meta.url));
-const { withCardType, CARD_ENTITY_KEYS, computeDomain, entityName } = await import(new URL(`./strategy-helpers.js${V}`, import.meta.url));
+const { withCardType, CARD_ENTITY_KEYS, computeDomain, entityName, calendarColors } = await import(new URL(`./strategy-helpers.js${V}`, import.meta.url));
 const { areaCards, AREA_FIXED_KEYS, weatherCard } = await import(new URL(`./home-overview-view.js${V}`, import.meta.url));
 
 const pick = (obj, keys) => Object.fromEntries([...keys].filter((k) => k in obj).map((k) => [k, obj[k]]));
@@ -631,6 +631,17 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
 
   _renderShortcuts() {
     const items = this._shortcuts();
+    // Kalenderfarben einmal je Kalender-Auswahl holen (wie in der Übersicht)
+    const calIds = items.filter((i) => i.type === "calendar").map((i) => i.entity);
+    const calKey = calIds.join(",");
+    if (calKey !== this._calColorsKey) {
+      this._calColorsKey = calKey;
+      calendarColors(this._hass, calIds).then((c) => {
+        if (this._calColorsKey !== calKey) return;
+        this._calColors = c;
+        this._renderShortcuts();
+      });
+    }
     this._scAdd.excludePaths = items.filter((i) => i.type === "custom").map((i) => i.path);
     this._scCal.excludeEntities = items.filter((i) => i.type === "calendar").map((i) => i.entity);
     this._scList.textContent = "";
@@ -684,13 +695,19 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
         }
         settings.append(icon, heading, ...extra, sw);
       } else if (item.type === "calendar") {
-        // Kalender: Name, darunter „Kalender“; nur löschen (keine weiteren Einstellungen)
+        // Kalender: Name, darunter das Ziel (Standard: „Kalender“); Stift = Ziel, Mülleimer = löschen
         icon.icon = this._hass.entities?.[item.entity]?.icon || CALENDAR_META.icon;
-        icon.style.color = cssColor(CALENDAR_META.color);
+        icon.style.color = this._calColors?.[item.entity] ?? "var(--state-calendar-active-color)";
         heading.textContent = entityName(this._hass, item.entity);
         const desc = document.createElement("span");
         desc.slot = "description";
-        desc.textContent = this._t("panel.calendar");
+        desc.textContent = item.path
+          ? navigationPathInfo(this._hass, item.path).label || item.path
+          : this._t("panel.calendar");
+        const edit = document.createElement("ha-icon-button");
+        edit.path = MDI_PENCIL;
+        edit.label = this._t("ui.common.edit");
+        edit.addEventListener("click", () => this._editCalendar(index));
         const del = document.createElement("ha-icon-button");
         del.path = MDI_DELETE;
         del.label = this._t("ui.common.delete");
@@ -699,7 +716,7 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
           next.splice(index, 1);
           this._setShortcuts(next);
         });
-        settings.append(icon, heading, desc, del);
+        settings.append(icon, heading, desc, edit, del);
       } else {
         const info = navigationPathInfo(this._hass, item.path);
         icon.icon = item.icon || info.icon;
@@ -721,6 +738,24 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
       }
       row.append(handle, settings);
       this._scList.append(row);
+    });
+  }
+
+  /** Kalender-Eintrag: Ziel beim Tippen (leer = Termine des Kalenders). */
+  _editCalendar(index) {
+    const item = this._shortcuts()[index];
+    if (!item || item.type !== "calendar") return;
+    this._summarySettingsDialog({
+      title: entityName(this._hass, item.entity),
+      schema: [{ name: "path", selector: { navigation: {} } }],
+      data: { path: item.path ?? "" },
+      computeLabel: () => this._t("ui.panel.home.editor.shortcut.path"),
+      computeHelper: () => t(this._hass, "calendar_path_helper"),
+      toPatch: (d) => {
+        const next = [...this._shortcuts()];
+        next[index] = { type: "calendar", entity: item.entity, ...(d.path ? { path: d.path } : {}) };
+        return { shortcuts: next };
+      },
     });
   }
 
@@ -1270,7 +1305,7 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
    * Optional `extend(ctx)` → `{ el, onOpen?, onData? }`: Zusatzbereich unter dem Formular (z. B.
    * Karteneditor), der über `ctx.setExtra(patch)` weitere Optionen beiträgt (Startwerte: `extra`).
    */
-  _summarySettingsDialog({ key, width = "small", schema, data: initial, extra: initialExtra = {},
+  _summarySettingsDialog({ key, title, width = "small", schema, data: initial, extra: initialExtra = {},
     computeLabel, computeHelper, toPatch, extend }) {
     const combined = (d, x) => JSON.stringify({ ...toPatch(d), ...x });
     const initialPatch = combined(initial, initialExtra);
@@ -1279,7 +1314,7 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
     const closers = [];
 
     const dialog = document.createElement("ha-dialog");
-    dialog.headerTitle = summaryLabel(this._hass, key);
+    dialog.headerTitle = title ?? summaryLabel(this._hass, key);
     dialog.setAttribute("width", width);
     dialog.style.setProperty("--dialog-content-padding", "var(--ha-space-6, 24px)");
 

@@ -7,7 +7,8 @@
  *   - { type: "summary", key: "light", hidden?: true }
  *   - { type: "custom", path: "/dashboard-musik", label?, icon?, color? }
  * Erweiterung:
- *   - { type: "calendar", entity: "calendar.muell" }   Kalender mit seinem nächsten Termin
+ *   - { type: "calendar", entity: "calendar.muell", path? }   Kalender mit seinem nächsten
+ *     Termin; path = Ziel beim Tippen (Standard: Termine des Kalenders)
  */
 
 const V = new URL(import.meta.url).search;
@@ -46,8 +47,8 @@ export const SUMMARY_META = {
   energy: { icon: "mdi:lightning-bolt", color: "amber" },
 };
 
-/** Symbol und Farbe eines Kalender-Eintrags (Erweiterung). */
-export const CALENDAR_META = { icon: "mdi:calendar", color: "red" };
+/** Standardsymbol eines Kalender-Eintrags (Erweiterung); die Farbe kommt aus dem Kalender. */
+export const CALENDAR_META = { icon: "mdi:calendar" };
 
 
 /** getSummaryLabel: panel.<key> für Licht/Klima/Sicherheit/Wartung, sonst summary_list.<key>. */

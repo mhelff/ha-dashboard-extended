@@ -276,6 +276,28 @@ export function entityName(hass, entityId) {
     || device?.name_by_user || device?.name || st?.attributes?.friendly_name || entityId;
 }
 
+/** computeCssColor (common/color/compute-color.ts): Themenfarbe → var(--<name>-color). */
+const THEME_COLORS = new Set(["primary", "accent", "red", "pink", "purple", "deep-purple", "indigo",
+  "blue", "light-blue", "cyan", "teal", "green", "light-green", "lime", "yellow", "amber", "orange",
+  "deep-orange", "brown", "light-grey", "grey", "dark-grey", "blue-grey", "black", "white",
+  "primary-text", "secondary-text", "disabled"]);
+export const computeCssColor = (color) => (THEME_COLORS.has(color) ? `var(--${color}-color)` : color);
+
+/**
+ * Farben der Kalender aus ihren Einstellungen (Kalender → Kalender bearbeiten → Farbe,
+ * Registry-Option calendar.color wie getCalendars in data/calendar.ts), als CSS-Farbe.
+ * { entity_id: color } – ohne eigene Farbe kein Eintrag.
+ */
+export async function calendarColors(hass, entityIds) {
+  if (!entityIds.length || !hass.callWS) return {};
+  const entries = await hass.callWS({ type: "config/entity_registry/get_entries", entity_ids: entityIds })
+    .catch(() => ({}));
+  return Object.fromEntries(Object.entries(entries ?? {})
+    .map(([id, e]) => [id, e?.options?.calendar?.color])
+    .filter(([, c]) => typeof c === "string" && c)
+    .map(([id, c]) => [id, computeCssColor(c)]));
+}
+
 /** useAmPm (common/datetime/use_am_pm.ts): 12-Stunden-Format laut Profil bzw. Sprache. */
 export function useAmPm(locale) {
   const tf = locale?.time_format;

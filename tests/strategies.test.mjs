@@ -378,9 +378,36 @@ test("Zusammenfassungen: Kalender mit Name und nächstem Termin (Erweiterung)", 
   globalThis.customElements = { get: () => undefined };
   try {
     assert.deepEqual(calendarCard(hass, "calendar.muell"), { type: "tile", entity: "calendar.muell",
-      name: "Müllabfuhr", icon: "mdi:calendar", color: "red",
+      name: "Müllabfuhr", icon: "mdi:calendar",
       state_content: ["message", "start_time"], tap_action: { action: "more-info" } });
   } finally { delete globalThis.customElements; }
+});
+
+test("Kalender: Farbe aus den Kalender-Einstellungen, Ziel konfigurierbar", async () => {
+  const hass = { ...mockHass(), locale: { language: "de" } };
+  hass.states = { ...hass.states,
+    "calendar.muell": { state: "off", attributes: { friendly_name: "Müllabfuhr" } },
+    "calendar.feiertage": { state: "on", attributes: { friendly_name: "Feiertage" } } };
+  const asked = [];
+  hass.callWS = async (msg) => {
+    if (msg.type !== "config/entity_registry/get_entries") return undefined;
+    asked.push(...msg.entity_ids);
+    return { "calendar.muell": { options: { calendar: { color: "blue" } } },
+             "calendar.feiertage": { options: {} } };
+  };
+  const v = await HomeOverviewViewStrategy.generate({ shortcuts: [
+    { type: "calendar", entity: "calendar.muell", path: "/dashboard-mullabfuhr" },
+    { type: "calendar", entity: "calendar.feiertage" } ] }, hass);
+  assert.deepEqual(asked, ["calendar.muell", "calendar.feiertage"]);
+  const [muell, feiertage] = v.sidebar.sections[0].cards.slice(4, 6);
+  // eigene Farbe → Themenfarbe; ohne: Zustandsfarbe wie die Kachel des Originals
+  assert.equal(muell.color, "var(--blue-color)");
+  assert.equal(feiertage.color,
+    "{{ 'var(--state-calendar-active-color)' if is_state('calendar.feiertage', 'on') else '' }}");
+  // Ziel: path → navigieren, sonst Termine (more-info)
+  assert.deepEqual(muell.tap_action, { action: "navigate", navigation_path: "/dashboard-mullabfuhr" });
+  assert.deepEqual(feiertage.tap_action, { action: "more-info" });
+  assert.equal(calendarCard(hass, "calendar.muell", { color: "#123456" }).color, "#123456");
 });
 
 test("dateTimeTemplate: Jinja-Ausdruck wie Intl.DateTimeFormat in der Sprache des Benutzers", () => {

@@ -136,14 +136,15 @@ hide_other_devices: true
 
 ### 9. Calendars in the summaries
 
-The original summaries only offer the built-in summaries and shortcuts. Here you can also add calendars: the first line shows the name of the calendar, the second line its next event – title, *Today*/*Tomorrow* or the weekday and date, plus the time for events that are not all-day. Tapping opens the calendar's details with the upcoming events. Uses [Mushroom](https://github.com/piitaya/lovelace-mushroom) (template card in tile look); without Mushroom a regular tile shows the event title and start.
+The original summaries only offer the built-in summaries and shortcuts. Here you can also add calendars: the first line shows the name of the calendar, the second line its next event – title, *Today*/*Tomorrow* or the weekday and date, plus the time for events that are not all-day. The icon uses the color set for the calendar (Calendar → edit calendar). Tapping opens the calendar's upcoming events, or the target you set with the pencil (e.g. a waste collection dashboard). Uses [Mushroom](https://github.com/piitaya/lovelace-mushroom) (template card in tile look); without Mushroom a regular tile shows the event title and start.
 
-*Editor: Summaries → Add calendar*
+*Editor: Summaries → Add calendar, pencil on the entry for the target*
 
 ```yaml
 shortcuts:
   - type: calendar
     entity: calendar.waste_collection
+    path: /dashboard-waste   # optional, default: the calendar's events
 ```
 
 ---

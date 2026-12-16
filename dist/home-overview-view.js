@@ -25,7 +25,8 @@ const [{ LARGE_SCREEN, SMALL_SCREEN }, helpers, { LIGHT_VIEW_PATH, visibleLights
 const { t } = await load("i18n.js");
 const { StrategyBase, localize, computeDomain, entityAreaId, primaryEntities, favoriteCard,
         entityFilter, getAreasFloorHierarchy, floorDefaultIcon,
-        withCardType, mergeMultiPlayerCards, areaViewPath, useAmPm, dateTimeTemplate, entityName } = helpers;
+        withCardType, mergeMultiPlayerCards, areaViewPath, useAmPm, dateTimeTemplate, entityName,
+        calendarColors } = helpers;
 
 /**
  * Raumkachel wie im Original: computeAreaCard (home-overview-view-strategy.ts) – eingebaute
@@ -175,20 +176,25 @@ const mushroomInstalled = () =>
   !globalThis.customElements || !!globalThis.customElements.get("mushroom-template-card");
 
 /**
- * Kalender in den Zusammenfassungen (Erweiterung, Eintrag { type: "calendar", entity }).
+ * Kalender in den Zusammenfassungen (Erweiterung, Eintrag { type: "calendar", entity, path? }).
  * Zeile 1: Name des Kalenders (Entitätsname ohne Gerät/Integration). Zeile 2: nächster Termin (Attribute message/start_time/all_day
  * der Kalender-Entität) als „Titel · Heute/Morgen/Wochentag, Datum, Uhrzeit“ – Tagesangaben
  * wie im Kalender-Dialog des Frontends (more-info-calendar.ts: today/tomorrow,
  * formatDateWeekdayDay, formatTime). Reaktiv per Jinja in einer Mushroom-Template-Card
  * (Kachel-Optik); ohne Mushroom eine Kachel mit Titel und Beginn des Termins.
+ * Farbe: die Farbe des Kalenders aus seinen Einstellungen (options.color, siehe calendarColors);
+ * ohne eigene Farbe wie die Kachel des Originals die Zustandsfarbe (aktiv bei laufendem Termin).
+ * Tippen: path → dorthin navigieren, sonst Termine des Kalenders (more-info).
  * Exportiert für Tests.
  */
-export function calendarCard(hass, entityId) {
+export function calendarCard(hass, entityId, options = {}) {
   const name = entityName(hass, entityId);
   const icon = hass.entities?.[entityId]?.icon || CALENDAR_META.icon;
-  const tap_action = { action: "more-info" };
+  const tap_action = options.path
+    ? { action: "navigate", navigation_path: options.path }
+    : { action: "more-info" };
   if (!mushroomInstalled()) {
-    return { type: "tile", entity: entityId, name, icon, color: CALENDAR_META.color,
+    return { type: "tile", entity: entityId, name, icon, ...(options.color ? { color: options.color } : {}),
       state_content: ["message", "start_time"], tap_action };
   }
   const lang = hass.locale?.language || hass.language || "en";
@@ -208,7 +214,8 @@ export function calendarCard(hass, entityId) {
       + `{% if not state_attr('${entityId}', 'all_day') %}, {{ ${time} }}{% endif %}`
       + `{% else %}${t(hass, "calendar_no_events")}{% endif %}`,
     icon,
-    color: CALENDAR_META.color,
+    color: options.color
+      || `{{ 'var(--state-calendar-active-color)' if is_state('${entityId}', 'on') else '' }}`,
     tap_action,
   };
 }
@@ -233,6 +240,9 @@ async function summaryCards(config, hass) {
   const weatherEntity = resolveWeatherEntity(hass, config.weather_entity);
   const alertEntities = config.alert_entities ?? [];
   const energy = await hasEnergy(hass);
+  const calendars = resolveShortcutItems(config.shortcuts)
+    .filter((i) => i.type === "calendar" && hass.states[i.entity]).map((i) => i.entity);
+  const colors = await calendarColors(hass, calendars);
 
   const builders = {
     light: () => visibleLights(hass).length ? summary("light", LIGHT_VIEW_PATH) : undefined,
@@ -262,7 +272,9 @@ async function summaryCards(config, hass) {
       const card = builders[item.key]?.();
       if (card) cards.push(card);
     } else if (item.type === "calendar") {
-      if (hass.states[item.entity]) cards.push(calendarCard(hass, item.entity));
+      if (hass.states[item.entity]) {
+        cards.push(calendarCard(hass, item.entity, { color: colors[item.entity], path: item.path }));
+      }
     } else {
       cards.push({
         type: "shortcut", label: item.label, icon: item.icon, color: item.color,
