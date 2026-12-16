@@ -376,9 +376,9 @@ test("dateTimeTemplate: Jinja-Ausdruck wie Intl.DateTimeFormat in der Sprache de
     '["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"][s.weekday()] ~ ", " ~ '
     + '(s.day | string) ~ ". " ~ ["Januar","Februar","März","April","Mai","Juni","Juli","August",'
     + '"September","Oktober","November","Dezember"][s.month - 1]');
-  // Uhrzeit wie formatTime: 24 h mit führender Null (de), 12 h mit AM/PM (en)
+  // Uhrzeit wie formatTime: 24 h (de, „9:05“), 12 h mit AM/PM (en)
   assert.equal(dateTimeTemplate("de", { hour: "numeric", minute: "2-digit", hourCycle: "h23" }, "s"),
-    '("%02d" | format(s.hour)) ~ ":" ~ ("%02d" | format(s.minute))');
+    '(s.hour | string) ~ ":" ~ ("%02d" | format(s.minute))');
   // (ICU trennt AM/PM je nach Version mit schmalem geschütztem Leerzeichen)
   assert.equal(dateTimeTemplate("en", { hour: "numeric", minute: "2-digit", hourCycle: "h12" }, "s")
     .replace(/\u202f/g, " "),
