@@ -260,6 +260,49 @@ export function formattedStateTemplate(hass, entityId) {
     + `{{ ${number} | replace('.', '${dec}') }}${suffix}{% endif %}`;
 }
 
+/** useAmPm (common/datetime/use_am_pm.ts): 12-Stunden-Format laut Profil bzw. Sprache. */
+export function useAmPm(locale) {
+  const tf = locale?.time_format;
+  if (!tf || tf === "language" || tf === "system") {
+    const lang = tf === "system" ? undefined : locale?.language;
+    return !!new Intl.DateTimeFormat(lang, { hour: "numeric" }).resolvedOptions().hour12;
+  }
+  return tf === "12";
+}
+
+/**
+ * Jinja-Ausdruck, der das datetime in der Variablen v wie Intl.DateTimeFormat(lang, opts)
+ * formatiert (Teile weekday, day, month, hour, minute, dayPeriod). Namen von Wochentagen,
+ * Monaten und AM/PM werden beim Erzeugen in der Sprache des Benutzers eingesetzt.
+ */
+export function dateTimeTemplate(lang, opts, v) {
+  const fmt = new Intl.DateTimeFormat(lang, { ...opts, timeZone: "UTC" });
+  const at = (y, m, d, h) => new Date(Date.UTC(y, m, d, h, 5));
+  const sample = at(2024, 0, 1, 9);  // Montag, 1. Januar, 09:05
+  const part = (type, date) => fmt.formatToParts(date).find((p) => p.type === type)?.value ?? "";
+  const names = (type, dates) => JSON.stringify(dates.map((d) => part(type, d)));
+  const num = (expr, type) => (part(type, sample).length === 2
+    ? `("%02d" | format(${expr}))` : `(${expr} | string)`);
+  const cycle = fmt.resolvedOptions().hourCycle;
+  const hour = cycle === "h12" ? `((${v}.hour + 11) % 12 + 1)`
+    : cycle === "h11" ? `(${v}.hour % 12)` : `${v}.hour`;
+  return fmt.formatToParts(sample).map((p) => {
+    switch (p.type) {
+      case "weekday":
+        return `${names("weekday", [0, 1, 2, 3, 4, 5, 6].map((i) => at(2024, 0, 1 + i, 9)))}[${v}.weekday()]`;
+      case "month":
+        return /^\d+$/.test(p.value) ? num(`${v}.month`, "month")
+          : `${names("month", [...Array(12).keys()].map((m) => at(2024, m, 15, 9)))}[${v}.month - 1]`;
+      case "day": return num(`${v}.day`, "day");
+      case "hour": return num(hour, "hour");
+      case "minute": return `("%02d" | format(${v}.minute))`;
+      case "dayPeriod":
+        return `(${JSON.stringify(p.value)} if ${v}.hour < 12 else ${JSON.stringify(part("dayPeriod", at(2024, 0, 1, 21)))})`;
+      default: return JSON.stringify(p.value);
+    }
+  }).join(" ~ ");
+}
+
 /**
  * Vorlagen für Karten, die ihre Art über Optionen statt über den Typ wählen (Bubble Card:
  * card_type/button_type). Schlüssel = Wert in card_types, z. B. "custom:bubble-card#cover".

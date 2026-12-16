@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const { DashboardExtendedStrategy, VIEW_TYPES } = await import("../dist/dashboard-extended-strategy.js");
-const { HomeOverviewViewStrategy, resolveWeatherEntity } = await import("../dist/home-overview-view.js");
+const { HomeOverviewViewStrategy, resolveWeatherEntity, calendarCard } = await import("../dist/home-overview-view.js");
 const { HomeAreaViewStrategy } = await import("../dist/home-area-view.js");
 const { LightViewStrategy, visibleLights } = await import("../dist/light-view.js");
 const { SecurityViewStrategy, findSecurityEntities, alertSeverity } =
@@ -11,7 +11,8 @@ const { SecurityViewStrategy, findSecurityEntities, alertSeverity } =
 const { ClimateViewStrategy, hasClimateEntities } = await import("../dist/climate-view.js");
 const { MediaPlayersViewStrategy } = await import("../dist/media-players-view.js");
 const { resolveShortcutItems, SUMMARY_META } = await import("../dist/home-shortcuts.js");
-const { formattedStateTemplate, decimalSeparator, withCardType, applyCardTypes, areaTileCards } =
+const { formattedStateTemplate, decimalSeparator, withCardType, applyCardTypes, areaTileCards,
+        dateTimeTemplate, useAmPm } =
   await import("../dist/strategy-helpers.js");
 const { BUILTIN_CARDS, BUBBLE_PRESETS } = await import("../dist/card-types.js");
 const { batteryNotesCard, isBatteryNotesSensor } = await import("../dist/maintenance-view.js");
@@ -331,6 +332,60 @@ test("Übersicht: aktive Warnungen als alerts-Zusammenfassung, mobil ganz oben",
   assert.equal(v.sections[0].cards[0].summary, "alerts");
   const security = v.sidebar.sections[0].cards.find((c) => c.summary === "security");
   assert.equal(security.alert_entities.length, 2);
+});
+
+test("Zusammenfassungen: Kalender mit Name und nächstem Termin (Erweiterung)", async () => {
+  const hass = { ...mockHass(), locale: { language: "de", time_format: "language" } };
+  hass.states = { ...hass.states,
+    "calendar.muell": { state: "off", attributes: { friendly_name: "Müllabfuhr", message: "Papiertonne",
+      all_day: true, start_time: "2026-12-17 00:00:00", end_time: "2026-12-18 00:00:00" } } };
+  const shortcuts = [{ type: "calendar", entity: "calendar.muell" },
+    { type: "calendar", entity: "calendar.gibtsnicht" }, { type: "summary", key: "light" }];
+  assert.deepEqual(resolveShortcutItems(shortcuts).slice(0, 2), shortcuts.slice(0, 2));
+  const v = await HomeOverviewViewStrategy.generate({ shortcuts }, hass);
+  const cards = v.sidebar.sections[0].cards.slice(4);
+  // unbekannte Kalender werden übersprungen, Kalender steht an seiner Stelle in der Liste
+  assert.deepEqual(cards.map((c) => c.entity ?? c.summary).slice(0, 2), ["calendar.muell", "light"]);
+  const cal = cards[0];
+  assert.equal(cal.type, "custom:mushroom-template-card");
+  assert.equal(cal.primary, "Müllabfuhr");
+  assert.equal(cal.icon, "mdi:calendar");
+  assert.deepEqual(cal.tap_action, { action: "more-info" });
+  assert.equal(cal.grid_options.columns, 12);
+  const mobile = v.sections.find((s) => s.visibility?.[0]?.max === 1);
+  assert.equal(mobile.cards.find((c) => c.entity === "calendar.muell").grid_options.columns, 6);
+  // Zeile 2: Titel · Heute/Morgen/Wochentag, Datum; Uhrzeit nur bei Terminen mit Uhrzeit
+  assert.match(cal.secondary, /state_attr\('calendar\.muell', 'message'\)/);
+  assert.match(cal.secondary, /"Today" if d <= 0 else \("Tomorrow" if d == 1 else /);
+  assert.match(cal.secondary, /\["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"\]\[s\.weekday\(\)\]/);
+  assert.match(cal.secondary, /"Dezember"\]\[s\.month - 1\]/);
+  assert.match(cal.secondary, /\{% if not state_attr\('calendar\.muell', 'all_day'\) %\}/);
+  assert.match(cal.secondary, /\{% else %\}Keine anstehenden Termine\{% endif %\}$/);
+  // ohne Mushroom: Kachel mit Titel und Beginn
+  globalThis.customElements = { get: () => undefined };
+  try {
+    assert.deepEqual(calendarCard(hass, "calendar.muell"), { type: "tile", entity: "calendar.muell",
+      name: "Müllabfuhr", icon: "mdi:calendar", color: "red",
+      state_content: ["message", "start_time"], tap_action: { action: "more-info" } });
+  } finally { delete globalThis.customElements; }
+});
+
+test("dateTimeTemplate: Jinja-Ausdruck wie Intl.DateTimeFormat in der Sprache des Benutzers", () => {
+  // Wochentag, Tag und Monat ausgeschrieben wie formatDateWeekdayDay
+  assert.equal(dateTimeTemplate("de", { weekday: "long", month: "long", day: "numeric" }, "s"),
+    '["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"][s.weekday()] ~ ", " ~ '
+    + '(s.day | string) ~ ". " ~ ["Januar","Februar","März","April","Mai","Juni","Juli","August",'
+    + '"September","Oktober","November","Dezember"][s.month - 1]');
+  // Uhrzeit wie formatTime: 24 h (de, „9:05“), 12 h mit AM/PM (en)
+  assert.equal(dateTimeTemplate("de", { hour: "numeric", minute: "2-digit", hourCycle: "h23" }, "s"),
+    '(s.hour | string) ~ ":" ~ ("%02d" | format(s.minute))');
+  // (ICU trennt AM/PM je nach Version mit schmalem geschütztem Leerzeichen)
+  assert.equal(dateTimeTemplate("en", { hour: "numeric", minute: "2-digit", hourCycle: "h12" }, "s")
+    .replace(/\u202f/g, " "),
+    '(((s.hour + 11) % 12 + 1) | string) ~ ":" ~ ("%02d" | format(s.minute)) ~ " " ~ ("AM" if s.hour < 12 else "PM")');
+  assert.equal(useAmPm({ language: "en", time_format: "language" }), true);
+  assert.equal(useAmPm({ language: "de", time_format: "language" }), false);
+  assert.equal(useAmPm({ language: "de", time_format: "12" }), true);
 });
 
 test("resolveShortcutItems wie data/home_shortcuts.ts", () => {
