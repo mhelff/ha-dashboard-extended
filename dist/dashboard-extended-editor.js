@@ -9,7 +9,7 @@
 export const EDITOR_TAG = "dashboard-extended-strategy-editor";
 
 const V = new URL(import.meta.url).search;
-const { resolveShortcutItems, SUMMARY_META, summaryLabel, navigationPathInfo } =
+const { resolveShortcutItems, SUMMARY_META, CALENDAR_META, summaryLabel, navigationPathInfo } =
   await import(new URL(`./home-shortcuts.js${V}`, import.meta.url));
 
 const { detectCardsByDomain, detectAreaCards, builtinName, BUILTIN_CARDS } = await import(new URL(`./card-types.js${V}`, import.meta.url));
@@ -183,6 +183,7 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
         <div class="expansion-content">
           <ha-sortable handle-selector=".handle" id="sc-sortable"><div class="shortcut-list"></div></ha-sortable>
           <ha-navigation-picker id="sc-add"></ha-navigation-picker>
+          <ha-entity-picker id="sc-cal" add-button></ha-entity-picker>
         </div>
       </ha-expansion-panel>
       <ha-expansion-panel outlined id="areas-panel">
@@ -250,6 +251,17 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
     this._summaryPanel = r.querySelector("#summaries");
     this._scList = r.querySelector(".shortcut-list");
     this._scAdd  = r.querySelector("#sc-add");
+    // Erweiterung: Kalender als Eintrag der Zusammenfassungen
+    this._scCal  = r.querySelector("#sc-cal");
+    this._scCal.includeDomains = ["calendar"];
+    this._scCal.addEventListener("value-changed", (ev) => {
+      ev.stopPropagation();
+      const entity = ev.detail.value;
+      if (!entity) return;
+      ev.currentTarget.value = "";
+      if (this._shortcuts().some((i) => i.type === "calendar" && i.entity === entity)) return;
+      this._setShortcuts([...this._shortcuts(), { type: "calendar", entity }]);
+    });
 
     r.querySelector("#sc-sortable").addEventListener("item-moved", (ev) => {
       ev.stopPropagation();
@@ -365,6 +377,7 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
     this._summaryPanel.header = this._t("ui.panel.home.editor.summaries");
     this._summaryPanel.secondary = this._t("ui.panel.home.editor.summaries_description");
     this._scAdd.addButtonLabel = this._t("ui.panel.home.editor.add_custom_shortcut");
+    this._scCal.addButtonLabel = t(this._hass, "add_calendar");
 
     this._secPanel.header = t(this._hass, "sections_title");
     this._secPanel.secondary = t(this._hass, "sections_description");
@@ -619,6 +632,7 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
   _renderShortcuts() {
     const items = this._shortcuts();
     this._scAdd.excludePaths = items.filter((i) => i.type === "custom").map((i) => i.path);
+    this._scCal.excludeEntities = items.filter((i) => i.type === "calendar").map((i) => i.entity);
     this._scList.textContent = "";
     items.forEach((item, index) => {
       const row = document.createElement("div");
@@ -669,6 +683,23 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
           extra.push(edit);
         }
         settings.append(icon, heading, ...extra, sw);
+      } else if (item.type === "calendar") {
+        // Kalender: Name, darunter „Kalender“; nur löschen (keine weiteren Einstellungen)
+        icon.icon = this._hass.entities?.[item.entity]?.icon || CALENDAR_META.icon;
+        icon.style.color = cssColor(CALENDAR_META.color);
+        heading.textContent = this._hass.states[item.entity]?.attributes?.friendly_name || item.entity;
+        const desc = document.createElement("span");
+        desc.slot = "description";
+        desc.textContent = this._t("panel.calendar");
+        const del = document.createElement("ha-icon-button");
+        del.path = MDI_DELETE;
+        del.label = this._t("ui.common.delete");
+        del.addEventListener("click", () => {
+          const next = [...this._shortcuts()];
+          next.splice(index, 1);
+          this._setShortcuts(next);
+        });
+        settings.append(icon, heading, desc, del);
       } else {
         const info = navigationPathInfo(this._hass, item.path);
         icon.icon = item.icon || info.icon;
@@ -1093,6 +1124,7 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
     this._form.hass   = this._hass;
     this._picker.hass = this._hass;
     this._scAdd.hass  = this._hass;
+    this._scCal.hass  = this._hass;
     if (this._areasForm) this._areasForm.hass = this._hass;
     if (this._suggestedForm) this._suggestedForm.hass = this._hass;
     this._syncCardTypes();

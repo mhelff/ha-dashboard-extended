@@ -11,7 +11,7 @@ const [{ LARGE_SCREEN, SMALL_SCREEN }, helpers, { LIGHT_VIEW_PATH, visibleLights
        { SECURITY_VIEW_PATH, findSecurityEntities, alertSeverity, alertCard },
        { MAINTENANCE_VIEW_PATH, findMaintenanceEntities },
        { CLIMATE_VIEW_PATH, hasClimateEntities }, { MEDIA_PLAYERS_VIEW_PATH, findMediaPlayers },
-       { resolveShortcutItems }, { findOtherDeviceEntities, OTHER_DEVICES_VIEW_PATH }] = await Promise.all([
+       { resolveShortcutItems, CALENDAR_META }, { findOtherDeviceEntities, OTHER_DEVICES_VIEW_PATH }] = await Promise.all([
   load("view-columns-conditions.js"),
   load("strategy-helpers.js"),
   load("light-view.js"),
@@ -25,7 +25,7 @@ const [{ LARGE_SCREEN, SMALL_SCREEN }, helpers, { LIGHT_VIEW_PATH, visibleLights
 const { t } = await load("i18n.js");
 const { StrategyBase, localize, computeDomain, entityAreaId, primaryEntities, favoriteCard,
         entityFilter, getAreasFloorHierarchy, floorDefaultIcon,
-        withCardType, mergeMultiPlayerCards, areaViewPath } = helpers;
+        withCardType, mergeMultiPlayerCards, areaViewPath, useAmPm, dateTimeTemplate } = helpers;
 
 /**
  * Raumkachel wie im Original: computeAreaCard (home-overview-view-strategy.ts) – eingebaute
@@ -171,6 +171,48 @@ export function weatherCard(hass, entityId, config = {}) {
     config.weather_card_options ? { [domain]: config.weather_card_options } : undefined);
 }
 
+const mushroomInstalled = () =>
+  !globalThis.customElements || !!globalThis.customElements.get("mushroom-template-card");
+
+/**
+ * Kalender in den Zusammenfassungen (Erweiterung, Eintrag { type: "calendar", entity }).
+ * Zeile 1: Name des Kalenders. Zeile 2: nächster Termin (Attribute message/start_time/all_day
+ * der Kalender-Entität) als „Titel · Heute/Morgen/Wochentag, Datum, Uhrzeit“ – Tagesangaben
+ * wie im Kalender-Dialog des Frontends (more-info-calendar.ts: today/tomorrow,
+ * formatDateWeekdayDay, formatTime). Reaktiv per Jinja in einer Mushroom-Template-Card
+ * (Kachel-Optik); ohne Mushroom eine Kachel mit Titel und Beginn des Termins.
+ * Exportiert für Tests.
+ */
+export function calendarCard(hass, entityId) {
+  const name = hass.states[entityId]?.attributes?.friendly_name || entityId;
+  const icon = hass.entities?.[entityId]?.icon || CALENDAR_META.icon;
+  const tap_action = { action: "more-info" };
+  if (!mushroomInstalled()) {
+    return { type: "tile", entity: entityId, name, icon, color: CALENDAR_META.color,
+      state_content: ["message", "start_time"], tap_action };
+  }
+  const lang = hass.locale?.language || hass.language || "en";
+  const day = dateTimeTemplate(lang, { weekday: "long", month: "long", day: "numeric" }, "s");
+  const time = dateTimeTemplate(lang,
+    { hour: "numeric", minute: "2-digit", hourCycle: useAmPm(hass.locale) ? "h12" : "h23" }, "s");
+  const today = JSON.stringify(localize(hass, "ui.dialogs.more_info_control.calendar.today"));
+  const tomorrow = JSON.stringify(localize(hass, "ui.dialogs.more_info_control.calendar.tomorrow"));
+  return {
+    type: "custom:mushroom-template-card",
+    entity: entityId,
+    primary: name,
+    secondary: `{% set m = state_attr('${entityId}', 'message') %}`
+      + `{% set st = state_attr('${entityId}', 'start_time') %}`
+      + `{% if m and st %}{% set s = as_datetime(st) %}{% set d = (s.date() - now().date()).days %}`
+      + `{{ m }} \u00b7 {{ ${today} if d <= 0 else (${tomorrow} if d == 1 else ${day}) }}`
+      + `{% if not state_attr('${entityId}', 'all_day') %}, {{ ${time} }}{% endif %}`
+      + `{% else %}${t(hass, "calendar_no_events")}{% endif %}`,
+    icon,
+    color: CALENDAR_META.color,
+    tap_action,
+  };
+}
+
 /** Energie wie im Original nur, wenn ein Netzbezug konfiguriert ist (energy/get_prefs). */
 async function hasEnergy(hass) {
   if (!hass.panels?.energy || !hass.config?.components?.includes("energy")) return false;
@@ -219,6 +261,8 @@ async function summaryCards(config, hass) {
       if (item.hidden) continue;
       const card = builders[item.key]?.();
       if (card) cards.push(card);
+    } else if (item.type === "calendar") {
+      if (hass.states[item.entity]) cards.push(calendarCard(hass, item.entity));
     } else {
       cards.push({
         type: "shortcut", label: item.label, icon: item.icon, color: item.color,
@@ -378,7 +422,9 @@ export class HomeOverviewViewStrategy extends StrategyBase {
     // Original: alle Zusammenfassungen halbe Breite (mobil) bzw. volle Seitenleiste. Eine andere
     // Wetterkarte (weather_card) braucht mobil die volle Breite; eigene grid_options aus dem
     // Karteneditor (weather_card_options) gehen vor.
-    const ORIGINAL_SUMMARY_TYPES = new Set(["home-summary", "shortcut", "tile", "repairs", "updates", "discovered-devices"]);
+    // (Kalender-Einträge als Mushroom-Template-Card sind Kacheln wie die übrigen.)
+    const ORIGINAL_SUMMARY_TYPES = new Set(["home-summary", "shortcut", "tile", "repairs", "updates",
+      "discovered-devices", "custom:mushroom-template-card"]);
     const sized = (c, columns) => ({ ...c, grid_options: c.grid_options
       ?? { columns: columns === 6 && !ORIGINAL_SUMMARY_TYPES.has(c.type) ? 12 : columns } });
     const mobileSummarySection = summaries.length

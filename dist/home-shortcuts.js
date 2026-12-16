@@ -6,6 +6,8 @@
  * Konfiguration wie HomeFrontendSystemData.shortcuts:
  *   - { type: "summary", key: "light", hidden?: true }
  *   - { type: "custom", path: "/dashboard-musik", label?, icon?, color? }
+ * Erweiterung:
+ *   - { type: "calendar", entity: "calendar.muell" }   Kalender mit seinem nächsten Termin
  */
 
 const V = new URL(import.meta.url).search;
@@ -43,6 +45,9 @@ export const SUMMARY_META = {
   weather: { icon: "mdi:weather-partly-cloudy", color: "teal" },
   energy: { icon: "mdi:lightning-bolt", color: "amber" },
 };
+
+/** Symbol und Farbe eines Kalender-Eintrags (Erweiterung). */
+export const CALENDAR_META = { icon: "mdi:calendar", color: "red" };
 
 
 /** getSummaryLabel: panel.<key> für Licht/Klima/Sicherheit/Wartung, sonst summary_list.<key>. */
