@@ -260,6 +260,22 @@ export function formattedStateTemplate(hass, entityId) {
     + `{{ ${number} | replace('.', '${dec}') }}${suffix}{% endif %}`;
 }
 
+/**
+ * Name der Entität ohne Gerätename (wie hass.formatEntityName(stateObj, { type: "entity" })),
+ * z. B. „Müllabfuhr“ statt „Waste Collection Schedule Müllabfuhr“. Hat die Entität keinen
+ * eigenen Namen, der Gerätename; zuletzt der Anzeigename.
+ */
+export function entityName(hass, entityId) {
+  const st = hass.states?.[entityId];
+  const part = (type) => {
+    try { return (st && hass.formatEntityName?.(st, { type })) || ""; } catch { return ""; }
+  };
+  const deviceId = hass.entities?.[entityId]?.device_id;
+  const device = deviceId ? hass.devices?.[deviceId] : undefined;
+  return part("entity") || hass.entities?.[entityId]?.name || part("device")
+    || device?.name_by_user || device?.name || st?.attributes?.friendly_name || entityId;
+}
+
 /** useAmPm (common/datetime/use_am_pm.ts): 12-Stunden-Format laut Profil bzw. Sprache. */
 export function useAmPm(locale) {
   const tf = locale?.time_format;

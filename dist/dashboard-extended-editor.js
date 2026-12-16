@@ -14,7 +14,7 @@ const { resolveShortcutItems, SUMMARY_META, CALENDAR_META, summaryLabel, navigat
 
 const { detectCardsByDomain, detectAreaCards, builtinName, BUILTIN_CARDS } = await import(new URL(`./card-types.js${V}`, import.meta.url));
 const { t, localize } = await import(new URL(`./i18n.js${V}`, import.meta.url));
-const { withCardType, CARD_ENTITY_KEYS, computeDomain } = await import(new URL(`./strategy-helpers.js${V}`, import.meta.url));
+const { withCardType, CARD_ENTITY_KEYS, computeDomain, entityName } = await import(new URL(`./strategy-helpers.js${V}`, import.meta.url));
 const { areaCards, AREA_FIXED_KEYS, weatherCard } = await import(new URL(`./home-overview-view.js${V}`, import.meta.url));
 
 const pick = (obj, keys) => Object.fromEntries([...keys].filter((k) => k in obj).map((k) => [k, obj[k]]));
@@ -687,7 +687,7 @@ export class DashboardExtendedStrategyEditor extends HTMLElement {
         // Kalender: Name, darunter „Kalender“; nur löschen (keine weiteren Einstellungen)
         icon.icon = this._hass.entities?.[item.entity]?.icon || CALENDAR_META.icon;
         icon.style.color = cssColor(CALENDAR_META.color);
-        heading.textContent = this._hass.states[item.entity]?.attributes?.friendly_name || item.entity;
+        heading.textContent = entityName(this._hass, item.entity);
         const desc = document.createElement("span");
         desc.slot = "description";
         desc.textContent = this._t("panel.calendar");

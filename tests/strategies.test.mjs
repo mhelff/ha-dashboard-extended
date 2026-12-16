@@ -12,7 +12,7 @@ const { ClimateViewStrategy, hasClimateEntities } = await import("../dist/climat
 const { MediaPlayersViewStrategy } = await import("../dist/media-players-view.js");
 const { resolveShortcutItems, SUMMARY_META } = await import("../dist/home-shortcuts.js");
 const { formattedStateTemplate, decimalSeparator, withCardType, applyCardTypes, areaTileCards,
-        dateTimeTemplate, useAmPm } =
+        dateTimeTemplate, useAmPm, entityName } =
   await import("../dist/strategy-helpers.js");
 const { BUILTIN_CARDS, BUBBLE_PRESETS } = await import("../dist/card-types.js");
 const { batteryNotesCard, isBatteryNotesSensor } = await import("../dist/maintenance-view.js");
@@ -344,6 +344,19 @@ test("Zusammenfassungen: Kalender mit Name und nächstem Termin (Erweiterung)", 
   assert.deepEqual(resolveShortcutItems(shortcuts).slice(0, 2), shortcuts.slice(0, 2));
   const v = await HomeOverviewViewStrategy.generate({ shortcuts }, hass);
   const cards = v.sidebar.sections[0].cards.slice(4);
+  // Name ohne Gerät/Integration
+  const named = { ...hass, entities: { ...hass.entities,
+    "calendar.muell": { entity_id: "calendar.muell", name: "Müllabfuhr", device_id: "dev_wcs" } },
+    devices: { ...hass.devices, dev_wcs: { id: "dev_wcs", name: "Waste Collection Schedule" } } };
+  named.states = { ...hass.states, "calendar.muell": { ...hass.states["calendar.muell"],
+    attributes: { ...hass.states["calendar.muell"].attributes, friendly_name: "Waste Collection Schedule Müllabfuhr" } } };
+  assert.equal(calendarCard(named, "calendar.muell").primary, "Müllabfuhr");
+  assert.equal(entityName({ ...named, formatEntityName: (st, n) => (n.type === "entity" ? "Müll" : "x") },
+    "calendar.muell"), "Müll");
+  // ohne eigenen Entitätsnamen: Gerätename
+  const noName = { ...named, entities: { ...named.entities,
+    "calendar.muell": { entity_id: "calendar.muell", device_id: "dev_wcs" } } };
+  assert.equal(entityName(noName, "calendar.muell"), "Waste Collection Schedule");
   // unbekannte Kalender werden übersprungen, Kalender steht an seiner Stelle in der Liste
   assert.deepEqual(cards.map((c) => c.entity ?? c.summary).slice(0, 2), ["calendar.muell", "light"]);
   const cal = cards[0];

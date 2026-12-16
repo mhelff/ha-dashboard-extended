@@ -25,7 +25,7 @@ const [{ LARGE_SCREEN, SMALL_SCREEN }, helpers, { LIGHT_VIEW_PATH, visibleLights
 const { t } = await load("i18n.js");
 const { StrategyBase, localize, computeDomain, entityAreaId, primaryEntities, favoriteCard,
         entityFilter, getAreasFloorHierarchy, floorDefaultIcon,
-        withCardType, mergeMultiPlayerCards, areaViewPath, useAmPm, dateTimeTemplate } = helpers;
+        withCardType, mergeMultiPlayerCards, areaViewPath, useAmPm, dateTimeTemplate, entityName } = helpers;
 
 /**
  * Raumkachel wie im Original: computeAreaCard (home-overview-view-strategy.ts) – eingebaute
@@ -176,7 +176,7 @@ const mushroomInstalled = () =>
 
 /**
  * Kalender in den Zusammenfassungen (Erweiterung, Eintrag { type: "calendar", entity }).
- * Zeile 1: Name des Kalenders. Zeile 2: nächster Termin (Attribute message/start_time/all_day
+ * Zeile 1: Name des Kalenders (Entitätsname ohne Gerät/Integration). Zeile 2: nächster Termin (Attribute message/start_time/all_day
  * der Kalender-Entität) als „Titel · Heute/Morgen/Wochentag, Datum, Uhrzeit“ – Tagesangaben
  * wie im Kalender-Dialog des Frontends (more-info-calendar.ts: today/tomorrow,
  * formatDateWeekdayDay, formatTime). Reaktiv per Jinja in einer Mushroom-Template-Card
@@ -184,7 +184,7 @@ const mushroomInstalled = () =>
  * Exportiert für Tests.
  */
 export function calendarCard(hass, entityId) {
-  const name = hass.states[entityId]?.attributes?.friendly_name || entityId;
+  const name = entityName(hass, entityId);
   const icon = hass.entities?.[entityId]?.icon || CALENDAR_META.icon;
   const tap_action = { action: "more-info" };
   if (!mushroomInstalled()) {
